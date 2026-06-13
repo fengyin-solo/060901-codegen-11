@@ -7,7 +7,7 @@ import { useExpire } from '@/composables/useExpire'
 import FlipCard from '@/components/FlipCard.vue'
 import MemberAvatar from '@/components/MemberAvatar.vue'
 import { getRouteConfig, getRouteTopicOrder } from '@/topics'
-import type { Topic } from '@/types'
+import type { Topic, TopicType } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -19,6 +19,8 @@ const {
   showTruthOrDare, 
   currentPlayer,
   progress,
+  flippedCount,
+  totalTopics,
   flipNextCard, 
   emergencyPick, 
   shuffleCards,
@@ -50,36 +52,88 @@ const currentRouteConfig = computed(() => {
 
 const currentStage = computed(() => {
   if (!currentRouteConfig.value || !currentRoom.value) return null
-  const totalTopics = currentRoom.value.topics.length
-  if (totalTopics === 0) return null
-  
-  const flippedCount = currentRoom.value.topics.filter((t: Topic) => t.isFlipped).length
-  const progress = flippedCount / totalTopics
-  
+  const room = currentRoom.value
+  if (room.topics.length === 0) return null
+
   const stages = currentRouteConfig.value.stages
-  const stageCount = stages.length
-  
-  const stageIndex = Math.min(Math.floor(progress * stageCount), stageCount - 1)
-  return stages[stageIndex]
+  const typeCountMap: Record<string, number> = {}
+  room.topics.forEach(t => {
+    typeCountMap[t.type] = (typeCountMap[t.type] || 0) + 1
+  })
+
+  const stageBoundaries: number[] = []
+  let cumulative = 0
+  stages.forEach(stage => {
+    const stageTypes = new Set(stage.topicTypes)
+    let stageCount = 0
+    stageTypes.forEach(tt => {
+      stageCount += typeCountMap[tt] || 0
+    })
+    cumulative += stageCount
+    stageBoundaries.push(cumulative)
+  })
+
+  const total = stageBoundaries[stageBoundaries.length - 1] || 0
+  if (total === 0) return stages[0]
+
+  const flipped = flippedCount.value
+
+  if (flipped <= 0) return stages[0]
+
+  for (let i = 0; i < stageBoundaries.length; i++) {
+    if (flipped <= stageBoundaries[i]) {
+      return stages[i]
+    }
+  }
+
+  return stages[stages.length - 1]
 })
 
 const routeProgress = computed(() => {
   if (!currentRouteConfig.value || !currentRoom.value) return null
-  const totalTopics = currentRoom.value.topics.length
-  if (totalTopics === 0) return null
-  
-  const flippedCount = currentRoom.value.topics.filter((t: Topic) => t.isFlipped).length
-  const progress = flippedCount / totalTopics
-  
+  const room = currentRoom.value
+  if (room.topics.length === 0) return null
+
   const stages = currentRouteConfig.value.stages
   const stageCount = stages.length
-  
-  const currentStageIndex = Math.min(Math.floor(progress * stageCount), stageCount - 1)
-  
+
+  const typeCountMap: Record<string, number> = {}
+  room.topics.forEach(t => {
+    typeCountMap[t.type] = (typeCountMap[t.type] || 0) + 1
+  })
+
+  const stageBoundaries: number[] = []
+  let cumulative = 0
+  stages.forEach(stage => {
+    const stageTypes = new Set(stage.topicTypes)
+    let stageTopicCount = 0
+    stageTypes.forEach(tt => {
+      stageTopicCount += typeCountMap[tt] || 0
+    })
+    cumulative += stageTopicCount
+    stageBoundaries.push(cumulative)
+  })
+
+  const total = stageBoundaries[stageBoundaries.length - 1] || 0
+  if (total === 0) return { current: 1, total: stageCount, percentage: 0 }
+
+  const flipped = flippedCount.value
+
+  let currentStageIndex = 0
+  for (let i = 0; i < stageBoundaries.length; i++) {
+    if (flipped <= stageBoundaries[i]) {
+      currentStageIndex = i
+      break
+    }
+    if (i === stageBoundaries.length - 1) {
+      currentStageIndex = i
+    }
+  }
+
   return {
     current: currentStageIndex + 1,
     total: stageCount,
-    percentage: ((currentStageIndex + 1) / stageCount) * 100
+    percentage: Math.round(((currentStageIndex + 1) / stageCount) * 100)
   }
 })
 
@@ -95,6 +149,11 @@ onMounted(() => {
     alert('房间已过期，话题已自动消失')
     router.push('/')
     return
+  }
+
+  if (currentRoom.value) {
+    totalTopics.value = currentRoom.value.topics.length
+    flippedCount.value = currentRoom.value.topics.filter(t => t.isFlipped).length
   }
 })
 

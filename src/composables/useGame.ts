@@ -10,6 +10,8 @@ export function useGame() {
   const isShuffling = ref(false)
   const showTruthOrDare = ref(false)
   const currentPlayer = ref<string>('')
+  const flippedCount = ref(0)
+  const totalTopics = ref(0)
 
   const getCurrentTopic = (room: Room): Topic | undefined => {
     if (room.shuffledTopics.length === 0) return undefined
@@ -21,6 +23,11 @@ export function useGame() {
     if (room.members.length === 0) return ''
     const memberIndex = room.currentTurn % room.members.length
     return room.members[memberIndex].name
+  }
+
+  const syncFlipState = (room: Room) => {
+    flippedCount.value = room.topics.filter(t => t.isFlipped).length
+    totalTopics.value = room.topics.length
   }
 
   const flipNextCard = (roomId: string): Topic | null => {
@@ -42,6 +49,7 @@ export function useGame() {
 
     room.currentTurn++
     saveRoom(room)
+    syncFlipState(room)
     
     currentPlayer.value = getCurrentPlayer(room)
     showTruthOrDare.value = true
@@ -64,6 +72,7 @@ export function useGame() {
       randomTopic.isFlipped = true
       currentTopic.value = randomTopic
       saveRoom(room)
+      syncFlipState(room)
       return randomTopic
     } else {
       const backupQuestion = getRandomBackupQuestion()
@@ -102,6 +111,7 @@ export function useGame() {
     room.currentTurn = 0
     
     saveRoom(room)
+    syncFlipState(room)
 
     setTimeout(() => {
       isShuffling.value = false
@@ -111,11 +121,8 @@ export function useGame() {
   }
 
   const progress = computed(() => {
-    if (!currentTopic.value) return { flipped: 0, total: 0, percentage: 0 }
-    const room = getRoomById(currentTopic.value.roomId)
-    if (!room) return { flipped: 0, total: 0, percentage: 0 }
-    const flipped = room.topics.filter(t => t.isFlipped).length
-    const total = room.topics.length
+    const flipped = flippedCount.value
+    const total = totalTopics.value
     return {
       flipped,
       total,
@@ -133,6 +140,8 @@ export function useGame() {
     isShuffling,
     showTruthOrDare,
     currentPlayer,
+    flippedCount,
+    totalTopics,
     progress,
     flipNextCard,
     emergencyPick,
