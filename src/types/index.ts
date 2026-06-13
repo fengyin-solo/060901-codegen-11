@@ -1,3 +1,21 @@
+export type IceBreakerRoute = 'relaxed' | 'heartfelt' | 'hilarious'
+
+export interface RouteConfig {
+  type: IceBreakerRoute
+  name: string
+  emoji: string
+  description: string
+  gradient: string
+  stages: RouteStage[]
+}
+
+export interface RouteStage {
+  name: string
+  emoji: string
+  topicTypes: TopicType[]
+  description: string
+}
+
 export interface Room {
   id: string
   name: string
@@ -9,6 +27,7 @@ export interface Room {
   members: Member[]
   topics: Topic[]
   shuffledTopics: string[]
+  selectedRoute?: IceBreakerRoute
 }
 
 export interface Topic {

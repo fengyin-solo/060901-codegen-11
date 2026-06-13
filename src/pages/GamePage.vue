@@ -6,6 +6,7 @@ import { useGame } from '@/composables/useGame'
 import { useExpire } from '@/composables/useExpire'
 import FlipCard from '@/components/FlipCard.vue'
 import MemberAvatar from '@/components/MemberAvatar.vue'
+import { getRouteConfig, getRouteTopicOrder } from '@/topics'
 import type { Topic } from '@/types'
 
 const route = useRoute()
@@ -40,6 +41,46 @@ const currentPlayerName = computed(() => {
 const hasUnflippedTopics = computed(() => {
   if (!currentRoom.value) return false
   return currentRoom.value.topics.some((t: Topic) => !t.isFlipped)
+})
+
+const currentRouteConfig = computed(() => {
+  if (!currentRoom.value?.selectedRoute) return null
+  return getRouteConfig(currentRoom.value.selectedRoute)
+})
+
+const currentStage = computed(() => {
+  if (!currentRouteConfig.value || !currentRoom.value) return null
+  const totalTopics = currentRoom.value.topics.length
+  if (totalTopics === 0) return null
+  
+  const flippedCount = currentRoom.value.topics.filter((t: Topic) => t.isFlipped).length
+  const progress = flippedCount / totalTopics
+  
+  const stages = currentRouteConfig.value.stages
+  const stageCount = stages.length
+  
+  const stageIndex = Math.min(Math.floor(progress * stageCount), stageCount - 1)
+  return stages[stageIndex]
+})
+
+const routeProgress = computed(() => {
+  if (!currentRouteConfig.value || !currentRoom.value) return null
+  const totalTopics = currentRoom.value.topics.length
+  if (totalTopics === 0) return null
+  
+  const flippedCount = currentRoom.value.topics.filter((t: Topic) => t.isFlipped).length
+  const progress = flippedCount / totalTopics
+  
+  const stages = currentRouteConfig.value.stages
+  const stageCount = stages.length
+  
+  const currentStageIndex = Math.min(Math.floor(progress * stageCount), stageCount - 1)
+  
+  return {
+    current: currentStageIndex + 1,
+    total: stageCount,
+    percentage: ((currentStageIndex + 1) / stageCount) * 100
+  }
 })
 
 onMounted(() => {
@@ -144,9 +185,44 @@ const handleChoice = (choice: 'talk' | 'truth' | 'dare') => {
         <div class="w-20"></div>
       </div>
 
+      <div 
+        v-if="currentRouteConfig"
+        class="bg-white/10 backdrop-blur-md rounded-2xl p-4 mb-4"
+      >
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">{{ currentRouteConfig.emoji }}</span>
+            <div>
+              <div class="font-bold">{{ currentRouteConfig.name }}</div>
+              <div class="text-xs text-white/60">{{ currentRouteConfig.description }}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-white/60">路线进度</div>
+            <div class="font-mono text-sm">
+              {{ routeProgress?.current }} / {{ routeProgress?.total }} 阶段
+            </div>
+          </div>
+        </div>
+        <div class="h-1.5 bg-white/20 rounded-full overflow-hidden mb-3">
+          <div 
+            class="h-full rounded-full transition-all duration-500"
+            :class="`bg-gradient-to-r ${currentRouteConfig.gradient}`"
+            :style="{ width: `${routeProgress?.percentage}%` }"
+          ></div>
+        </div>
+        <div v-if="currentStage" class="flex items-center gap-2 text-sm">
+          <span class="text-xl">{{ currentStage.emoji }}</span>
+          <div>
+            <span class="font-medium">{{ currentStage.name }}</span>
+            <span class="text-white/60 text-xs ml-2">{{ currentStage.description }}</span>
+          </div>
+        </div>
+      </div>
+
       <div class="bg-white/10 backdrop-blur-md rounded-2xl p-4 mb-6">
         <div class="flex justify-between items-center mb-2">
-          <span class="text-sm text-white/80">游戏进度</span>
+          <span class="text-sm text-white/80">话题进度</span>
           <span class="text-sm font-mono">{{ progress.flipped }} / {{ progress.total }}</span>
         </div>
         <div class="h-3 bg-white/20 rounded-full overflow-hidden">

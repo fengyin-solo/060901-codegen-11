@@ -27,3 +27,4 @@ export function getRandomBackupQuestion(): string {
 export * from './default'
 export * from './deep'
 export * from './silly'
+export * from './routes'

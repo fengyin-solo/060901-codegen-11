@@ -1,5 +1,5 @@
 import { ref, computed, onMounted } from 'vue'
-import type { Room, Topic, Member, TopicType } from '@/types'
+import type { Room, Topic, Member, TopicType, IceBreakerRoute } from '@/types'
 import { TOPIC_COLORS } from '@/types'
 import { 
   getRooms, getRoomById, getRoomByCode, saveRoom, deleteRoom 
@@ -8,6 +8,7 @@ import {
   generateId, generateRoomCode, addDays, getRandomItem, shuffleArray 
 } from '@/utils/helpers'
 import { AVATAR_EMOJIS } from '@/types'
+import { shuffleTopicsByRoute } from '@/topics'
 
 export function useRoom() {
   const rooms = ref<Room[]>([])
@@ -136,7 +137,7 @@ export function useRoom() {
     return true
   }
 
-  const startGame = (roomId: string): boolean => {
+  const startGame = (roomId: string, route?: IceBreakerRoute): boolean => {
     const room = getRoomById(roomId)
     if (!room || room.topics.length < 1) {
       error.value = '至少需要1个话题才能开始'
@@ -145,7 +146,17 @@ export function useRoom() {
 
     room.status = 'playing'
     room.currentTurn = 0
-    room.shuffledTopics = shuffleArray(room.topics.map(t => t.id))
+    room.selectedRoute = route
+
+    const topicIds = room.topics.map(t => t.id)
+    const getTypeById = (id: string) => room.topics.find(t => t.id === id)?.type
+
+    if (route) {
+      room.shuffledTopics = shuffleTopicsByRoute(topicIds, getTypeById, route)
+    } else {
+      room.shuffledTopics = shuffleArray(topicIds)
+    }
+    
     saveRoom(room)
     
     if (currentRoom.value?.id === roomId) {

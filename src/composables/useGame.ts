@@ -1,8 +1,8 @@
 import { ref, computed } from 'vue'
 import type { Room, Topic } from '@/types'
 import { getRoomById, saveRoom } from '@/utils/storage'
-import { getRandomBackupQuestion } from '@/topics'
-import { getRandomItem } from '@/utils/helpers'
+import { getRandomBackupQuestion, shuffleTopicsByRoute } from '@/topics'
+import { getRandomItem, shuffleArray } from '@/utils/helpers'
 
 export function useGame() {
   const currentTopic = ref<Topic | null>(null)
@@ -90,8 +90,15 @@ export function useGame() {
     isShuffling.value = true
     
     room.topics.forEach(t => t.isFlipped = false)
-    const shuffledIds = [...room.topics].sort(() => Math.random() - 0.5).map(t => t.id)
-    room.shuffledTopics = shuffledIds
+    const topicIds = room.topics.map(t => t.id)
+    const getTypeById = (id: string) => room.topics.find(t => t.id === id)?.type
+
+    if (room.selectedRoute) {
+      room.shuffledTopics = shuffleTopicsByRoute(topicIds, getTypeById, room.selectedRoute)
+    } else {
+      room.shuffledTopics = shuffleArray(topicIds)
+    }
+
     room.currentTurn = 0
     
     saveRoom(room)

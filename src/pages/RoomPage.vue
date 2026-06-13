@@ -3,8 +3,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRoom } from '@/composables/useRoom'
 import { useExpire } from '@/composables/useExpire'
-import { allTopics, getRandomQuestion } from '@/topics'
-import type { Topic, TopicType, TopicTemplate } from '@/types'
+import { allTopics, getRandomQuestion, routeConfigs } from '@/topics'
+import type { Topic, TopicType, TopicTemplate, IceBreakerRoute } from '@/types'
 import { TOPIC_COLORS, TOPIC_EMOJIS } from '@/types'
 import TopicCard from '@/components/TopicCard.vue'
 import MemberAvatar from '@/components/MemberAvatar.vue'
@@ -22,6 +22,8 @@ const authorName = ref('')
 const showAddTopic = ref(false)
 const copySuccess = ref(false)
 const selectedTemplate = ref<TopicTemplate | null>(null)
+const showRouteSelection = ref(false)
+const selectedRoute = ref<IceBreakerRoute | null>(null)
 
 const roomId = computed(() => route.params.id as string)
 
@@ -112,6 +114,21 @@ const handleCopyCode = () => {
 }
 
 const handleStartGame = () => {
+  showRouteSelection.value = true
+}
+
+const selectRoute = (routeType: IceBreakerRoute) => {
+  selectedRoute.value = routeType
+}
+
+const confirmStart = () => {
+  if (startGame(roomId.value, selectedRoute.value || undefined)) {
+    router.push(`/room/${roomId.value}/game`)
+  }
+}
+
+const startWithoutRoute = () => {
+  selectedRoute.value = null
   if (startGame(roomId.value)) {
     router.push(`/room/${roomId.value}/game`)
   }
@@ -388,6 +405,105 @@ const goToGame = () => {
     >
       <span>✓</span>
       <span>邀请码已复制</span>
+    </div>
+
+    <div 
+      v-if="showRouteSelection"
+      class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+      @click.self="showRouteSelection = false"
+    >
+      <div class="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+        <h2 class="text-xl font-bold text-gray-800 mb-2 text-center">
+          🎯 选择破冰节奏
+        </h2>
+        <p class="text-sm text-gray-500 text-center mb-6">
+          选择适合你们聚会的节奏，系统会按路线安排话题出场顺序
+        </p>
+
+        <div class="space-y-3 mb-6">
+          <button 
+            v-for="route in routeConfigs" 
+            :key="route.type"
+            class="w-full p-4 rounded-2xl border-2 transition-all text-left"
+            :class="{
+              'border-purple-500 bg-purple-50 ring-2 ring-purple-200': selectedRoute === route.type,
+              'border-gray-200 hover:border-gray-300 hover:bg-gray-50': selectedRoute !== route.type
+            }"
+            @click="selectRoute(route.type)"
+          >
+            <div class="flex items-start gap-3">
+              <div 
+                class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl bg-gradient-to-br text-white shrink-0"
+                :class="route.gradient"
+              >
+                {{ route.emoji }}
+              </div>
+              <div class="flex-1">
+                <div class="font-bold text-gray-800 mb-1">
+                  {{ route.name }}
+                </div>
+                <div class="text-xs text-gray-500 mb-2">
+                  {{ route.description }}
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  <span 
+                    v-for="stage in route.stages" 
+                    :key="stage.name"
+                    class="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full"
+                  >
+                    {{ stage.emoji }} {{ stage.name.split('：')[1] }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <div v-if="selectedRoute" class="mb-6 p-4 bg-purple-50 rounded-2xl">
+          <h4 class="font-bold text-purple-800 mb-2 text-sm">
+            路线详情
+          </h4>
+          <div class="space-y-2">
+            <div 
+              v-for="(stage, index) in routeConfigs.find(r => r.type === selectedRoute)?.stages" 
+              :key="stage.name"
+              class="flex items-start gap-2 text-xs"
+            >
+              <span class="text-purple-600 font-bold">{{ index + 1 }}.</span>
+              <div>
+                <span class="font-medium text-gray-700">{{ stage.emoji }} {{ stage.name }}</span>
+                <p class="text-gray-500">{{ stage.description }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="error" class="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-sm">
+          {{ error }}
+        </div>
+
+        <div class="space-y-3">
+          <button 
+            class="w-full px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="!selectedRoute"
+            @click="confirmStart"
+          >
+            🎴 开始 {{ selectedRoute ? routeConfigs.find(r => r.type === selectedRoute)?.name : '' }}
+          </button>
+          <button 
+            class="w-full px-6 py-3 bg-gray-100 text-gray-600 rounded-xl font-medium hover:bg-gray-200 transition-colors text-sm"
+            @click="startWithoutRoute"
+          >
+            随机出牌，不选择路线
+          </button>
+          <button 
+            class="w-full px-6 py-3 text-gray-400 hover:text-gray-600 text-sm"
+            @click="showRouteSelection = false"
+          >
+            取消
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
